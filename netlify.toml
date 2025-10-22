@@ -1,11 +1,12 @@
+# บอก Netlify ให้ใช้ esbuild ในการรวมโค้ด Function
+[functions]
+  node_bundler = "esbuild"
+
+# --- อันนี้ของคุณมีอยู่แล้ว ---
 [build]
-  # ไดเรกทอรีที่ Netlify จะค้นหา Functions
   functions = "netlify/functions"
 
 [[redirects]]
-  # URL ที่เราต้องการให้ผู้ใช้เรียก
   from = "/api/*"
-  # URL จริงของ Function ที่ Netlify รัน
   to = "/.netlify/functions/api/:splat"
-  # สถานะ 200 หมายถึงการ rewrite (ไม่ใช่ redirect)
   status = 200
