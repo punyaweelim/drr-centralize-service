@@ -1,27 +1,27 @@
 const express = require('express');
 const serverless = require('serverless-http');
-// 1. Import Netlify Blobs
-const { getBlobs } = require('@netlify/blobs');
+// 1. ลบ: const { getBlobs } = require('@netlify/blobs');
 
 const app = express();
 const router = express.Router();
 
-// Middleware (ยังคงสำคัญมากสำหรับ Base64)
+// Middleware (ยังคงจำเป็นสำหรับ JSON ที่มี Base64)
 router.use(express.json({ limit: '10mb' }));
 
 // --- Routes ---
 
+// Route สำหรับทดสอบ (ที่เราใช้เช็ค 404)
 router.get('/', (req, res) => {
-    res.json({ message: 'Vehicle Crossing API is running.' });
+    res.json({ message: 'Vehicle Crossing API is running (No Database).' });
 });
 
 // --- (อัปเดต) Endpoint สำหรับรับข้อมูล (POST) ---
-// ต้องเป็น async function
-router.post('/wim', async (req, res) => {
+// 2. ลบ 'async' ออกจาก handler
+router.post('/wim', (req, res) => {
     const data = req.body;
 
-    // 1. Validation (Client Error)
-    if (!data.crossingIndexCode || !data.plate || !data.axles || !Array.isArray(data.axles)) {
+    // 1. Validation (ยังคงเก็บไว้)
+    if (!data.crossingIndexCode || !data.plate || !data.axles) {
         console.warn('Received bad request: Missing required fields.');
         return res.status(400).json({
             status: 'error',
@@ -29,73 +29,40 @@ router.post('/wim', async (req, res) => {
         });
     }
 
-    // 2. บันทึกข้อมูลลง Netlify DB (Blobs)
-    try {
-        // 2.1) เรียกใช้ Store (ตั้งชื่อว่า 'crossings')
-        // Netlify จะจัดการเรื่องสิทธิ์การเข้าถึงให้เองเมื่อรันบน Function
-        const store = getBlobs('crossings');
-        const key = data.crossingIndexCode;
+    // 2. (ลบส่วนที่ติดต่อ Database ออก)
+    //    เราแค่ Log ว่าได้รับข้อมูลแล้ว
+    console.log(`[INFO] Received data for plate: ${data.plate_province} ${data.plate} (ID: ${data.crossingIndexCode})`);
+    console.log('[WARN] Database integration is removed. Data was not stored.');
 
-        // 2.2) บันทึกข้อมูล
-        // Netlify Blobs จะเก็บข้อมูลเป็น String, ArrayBuffer, หรือ Stream
-        // เราจึงต้อง JSON.stringify() object ของเราก่อน
-        await store.set(key, JSON.stringify(data));
+    // 3. Send Response (ตอบกลับว่าได้รับแล้ว)
+    res.status(201).json({
+        status: 'success',
+        message: 'Crossing data received successfully (but not stored).',
+        receivedId: data.crossingIndexCode
+    });
 
-        console.log(`[INFO] Stored data in Netlify Blobs for ID: ${key}`);
-
-        // 3. Send Response
-        res.status(201).json({
-            status: 'success',
-            message: 'Crossing data received and stored successfully.',
-            receivedId: key
-        });
-
-    } catch (error) {
-        // (Server Error)
-        console.error('Error storing data in Netlify Blobs:', error);
-        res.status(500).json({
-            status: 'error',
-            message: 'Internal server error while storing data.'
-        });
-    }
+    // 4. ลบ try...catch ที่เกี่ยวกับ Blobs ออก
 });
 
 // --- (อัปเดต) Endpoint สำหรับดึงข้อมูล (GET by ID) ---
-// ต้องเป็น async function
-router.get('/wim/:id', async (req, res) => {
+// 5. ลบ 'async' ออก และปรับ Logic
+router.get('/wim/:id', (req, res) => {
     const { id } = req.params;
 
-    try {
-        // 2. ค้นหาข้อมูลจาก Netlify DB (Blobs)
-        const store = getBlobs('crossings');
+    // เนื่องจากเราไม่มี Database เราจะตอบกลับว่า "ไม่เจอ" เสมอ
+    // หรือจะตอบว่า "ไม่รองรับ" (Not Implemented) ก็ได้
+    
+    console.log(`[INFO] Received GET request for ID: ${id} (Database is disabled)`);
 
-        // 2.1) ดึงข้อมูล
-        // เราใช้ { type: 'json' } เพื่อให้ SDK ช่วย JSON.parse() ข้อมูลที่ดึงมา
-        // กลับเป็น Object ให้เราอัตโนมัติ (ง่ายและเสถียร)
-        const crossingData = await store.get(id, { type: 'json' });
+    res.status(404).json({
+        status: 'error',
+        message: `GET method is available, but no database is connected. Cannot find ID ${id}.`
+    });
 
-        // 3. ตรวจสอบผลลัพธ์
-        if (crossingData) {
-            // 3.1 ถ้าเจอ: ส่งข้อมูลกลับ
-            res.status(200).json(crossingData);
-        } else {
-            // 3.2 ถ้าไม่เจอ (store.get จะคืนค่า null หรือ undefined)
-            res.status(404).json({
-                status: 'error',
-                message: `Crossing with ID ${id} not found.`
-            });
-        }
-
-    } catch (error) {
-        // (Server Error)
-        console.error(`Error retrieving data from Netlify Blobs (ID: ${id}):`, error);
-        res.status(500).json({
-            status: 'error',
-            message: 'Internal server error while retrieving data.'
-        });
-    }
+    // 6. ลบ try...catch ที่เกี่ยวกับ Blobs ออก
 });
 
-// --- Netlify Handler ---
-app.use('/', router);
+
+// --- Netlify Handler (เหมือนเดิม) ---
+app.use('/', router); // ใช้ router โดยไม่ต้องมี prefix (netlify.toml จัดการให้)
 module.exports.handler = serverless(app);
