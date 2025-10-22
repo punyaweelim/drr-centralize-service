@@ -1,26 +1,29 @@
 const express = require('express');
 const serverless = require('serverless-http');
-// 1. ลบ: const { getBlobs } = require('@netlify/blobs');
 
+// 1. สร้าง app หลัก
 const app = express();
-const router = express.Router();
+// 2. (ลบ const router = express.Router();)
 
-// Middleware (ยังคงจำเป็นสำหรับ JSON ที่มี Base64)
-router.use(express.json({ limit: '10mb' }));
+// --- Middleware ---
+// 3. ย้าย .use() มาอยู่บน app หลัก
+// (ยังคงจำเป็นสำหรับ JSON ที่มี Base64)
+app.use(express.json({ limit: '10mb' }));
 
 // --- Routes ---
+// 4. ลงทะเบียน Route ทั้งหมดกับ 'app' โดยตรง
 
-// Route สำหรับทดสอบ (ที่เราใช้เช็ค 404)
-router.get('/', (req, res) => {
-    res.json({ message: 'Vehicle Crossing API is running (No Database).' });
+// Route สำหรับทดสอบ
+app.get('/', (req, res) => {
+    // สำคัญ: Path นี้จะถูกเรียกเมื่อ Netlify ส่ง Path '/' มาให้
+    res.json({ message: 'Vehicle Crossing API is running (No Router).' });
 });
 
-// --- (อัปเดต) Endpoint สำหรับรับข้อมูล (POST) ---
-// 2. ลบ 'async' ออกจาก handler
-router.post('/wim', (req, res) => {
+// Endpoint สำหรับรับข้อมูล (POST)
+app.post('/wim', (req, res) => {
     const data = req.body;
 
-    // 1. Validation (ยังคงเก็บไว้)
+    // Validation
     if (!data.crossingIndexCode || !data.plate || !data.axles) {
         console.warn('Received bad request: Missing required fields.');
         return res.status(400).json({
@@ -29,28 +32,20 @@ router.post('/wim', (req, res) => {
         });
     }
 
-    // 2. (ลบส่วนที่ติดต่อ Database ออก)
-    //    เราแค่ Log ว่าได้รับข้อมูลแล้ว
     console.log(`[INFO] Received data for plate: ${data.plate_province} ${data.plate} (ID: ${data.crossingIndexCode})`);
     console.log('[WARN] Database integration is removed. Data was not stored.');
 
-    // 3. Send Response (ตอบกลับว่าได้รับแล้ว)
+    // Send Response
     res.status(201).json({
         status: 'success',
         message: 'Crossing data received successfully (but not stored).',
         receivedId: data.crossingIndexCode
     });
-
-    // 4. ลบ try...catch ที่เกี่ยวกับ Blobs ออก
 });
 
-// --- (อัปเดต) Endpoint สำหรับดึงข้อมูล (GET by ID) ---
-// 5. ลบ 'async' ออก และปรับ Logic
-router.get('/wim/:id', (req, res) => {
+// Endpoint สำหรับดึงข้อมูล (GET by ID)
+app.get('/wim/:id', (req, res) => {
     const { id } = req.params;
-
-    // เนื่องจากเราไม่มี Database เราจะตอบกลับว่า "ไม่เจอ" เสมอ
-    // หรือจะตอบว่า "ไม่รองรับ" (Not Implemented) ก็ได้
     
     console.log(`[INFO] Received GET request for ID: ${id} (Database is disabled)`);
 
@@ -58,11 +53,10 @@ router.get('/wim/:id', (req, res) => {
         status: 'error',
         message: `GET method is available, but no database is connected. Cannot find ID ${id}.`
     });
-
-    // 6. ลบ try...catch ที่เกี่ยวกับ Blobs ออก
 });
 
 
-// --- Netlify Handler (เหมือนเดิม) ---
-app.use('/', router); // ใช้ router โดยไม่ต้องมี prefix (netlify.toml จัดการให้)
+// --- Netlify Handler ---
+// 5. ลบ app.use('/', router); ออก
+// 6. ส่ง app หลักเข้า serverless โดยตรง
 module.exports.handler = serverless(app);
